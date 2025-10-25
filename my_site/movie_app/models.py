@@ -34,14 +34,13 @@ class Director(models.Model):
 
 
 class Actor(models.Model):
-    actor_name = models.CharField(max_length=54)
+    actor_name = models.CharField(max_length=64)
     bio = models.TextField()
-    age = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(100)],
-                                           null=True, blank=True)
-    actor_image = models.ImageField(upload_to='actor_image/', null=True, blank=True)
+    age = models.DateField()
+    actor_image = models.ImageField(upload_to='actor_image/')
 
     def __str__(self):
-        return f'{self.actor_name}'
+        return self.actor_name
 
 class Genre(models.Model):
     Gere_name = models.CharField(max_length=32, unique=True)
@@ -53,9 +52,9 @@ class Genre(models.Model):
 class Movie(models.Model):
     movie_name = models.CharField(max_length=64)
     year = models.DateField()
-    country = models.ManyToManyField(Country)
-    director = models.ManyToManyField(Director)
-    actor = models.ManyToManyField(Actor)
+    country = models.ManyToManyField(Country, related_name='country_movie' )
+    director = models.ManyToManyField(Director, related_name='director_movie')
+    actor = models.ManyToManyField(Actor, related_name='actor_movie')
     genre = models.ManyToManyField(Genre)
     TYPES_CHOICES = (
        ('144р', '144р'),
@@ -72,21 +71,33 @@ class Movie(models.Model):
 
     status_movie = models.CharField(max_length=20, choices=STATUS_CHOICES, default='simple')
 
+    def get_avg_rating(self):
+        score = self.ratings.all()
+        if score.exists():
+            return round(sum([i.stars for i in score]) / score.count(), 2)
+        return 0
+
+    def get_count_people(self):
+        return self.ratings.count()
+
     def __str__(self):
-        return f'{self.movie_name}{self.status_movie}'
+        return self.movie_name
 
 class MovieLanguages(models.Model):
     language = models.CharField(max_length=32)
     video = models.FileField(upload_to='movie_video/')
-    movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name='videos')
 
     def __str__(self):
         return self.language
 
 
 class Moments(models.Model):
-  movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
+  movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name='images')
   movie_moments = models.ImageField(upload_to='movie_moments/')
+
+  def __str__(self):
+      return f'{self.movie}'
 
 class Rating(models.Model):
     user = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
@@ -94,6 +105,9 @@ class Rating(models.Model):
     stars = models.CharField(max_length=20, choices=[(i, str(i)) for i in range(1, 11)], null=True, blank=True)
     text = models.TextField(null=True, blank=True)
     created_date = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user}, {self.movie}'
 
 
 class Favorite(models.Model):
